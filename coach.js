@@ -923,6 +923,7 @@ function regionMap() {
   return atlas(selection, true).replaceAll("cycleMuscle(", "chooseRegion(");
 }
 function chooseRegion(i) {
+  recoveryChanged();
   regionIndex = i;
   $("regionMap").innerHTML = regionMap();
   $("regionName").value = i;
@@ -936,9 +937,11 @@ function addRegion() {
     note: $("regionNote").value,
   });
   regionIndex = null;
+  $("regionNote").value="";
   updateRegions();
 }
 function updateRegions() {
+  recoveryChanged();
   $("regionMap").innerHTML = regionMap();
   $("regions").innerHTML = regionDraft
     .map(
@@ -973,7 +976,8 @@ function recoveryPanel() {
         recoveryDay +
         '" onchange="chooseDay(this.value)">',
     ) +
-    '<form onsubmit="saveRecovery(event)">' +
+    '<form novalidate onsubmit="saveRecovery(event)" oninput="recoveryChanged()">' +
+    '<p role="status" id="recoveryStatus">'+esc(recoveryStatus(r))+'</p>' +
     field(
       'Slaap · <b id="hours">' + (r?.sleep ?? 8) + " uur</b>",
       '<input name="sleep" type="range" min="0" max="12" step=".5" value="' +
@@ -1050,21 +1054,44 @@ function recoveryPanel() {
       "Algemene notitie",
       '<textarea name="note">' + esc(r?.note) + "</textarea>",
     ) +
-    '</details><button class="primary">Herstel opslaan</button></form></article>'
+    '</details><button class="primary">Herstel opslaan</button><p id="recoveryResult" role="status">'+esc(recoveryStatus(r))+'</p></form></article>'
   );
 }
+function recoveryStatus(record) {
+  if (!record) return "Nog geen herstelcheck opgeslagen voor deze dag.";
+  const time = record.savedAt ? new Date(record.savedAt).toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"}) : "";
+  return "Opgeslagen op dit apparaat voor " + record.date + (time ? " om " + time : "") + ".";
+}
+function recoveryMessage(message) {
+  $("recoveryResult").textContent=message;
+  $("recoveryStatus").textContent=message;
+}
+function recoveryChanged() { recoveryMessage("Je hebt wijzigingen. Tik op Herstel opslaan."); }
 function saveRecovery(ev) {
   ev.preventDefault();
   const f = new FormData(ev.target);
-  db.recovery = db.recovery.filter((x) => x.date !== recoveryDay);
+  const labels=["Uitgerust wakker","Energie","Spierpijn","Stress"];
+  const missing=labels.filter((_,i)=>!f.has("s"+i));
+  if (missing.length) {
+    recoveryMessage("Kies nog een score voor " + missing.join(", ") + ". Je invoer blijft staan.");
+    return;
+  }
+  if (regionIndex !== null || $("regionNote").value.trim()) addRegion();
+  const previous=db.recovery;
+  db.recovery = previous.filter((x) => x.date !== recoveryDay);
   db.recovery.push({
     date: recoveryDay,
+    savedAt: new Date().toISOString(),
     sleep: +f.get("sleep"),
     scores: [0, 1, 2, 3].map((i) => +f.get("s" + i)),
     regions: regionDraft,
     note: f.get("note"),
   });
-  save();
+  try { save(); } catch {
+    db.recovery=previous;
+    recoveryMessage("Opslaan op dit apparaat is mislukt. Controleer de vrije browseropslag en probeer opnieuw.");
+    return;
+  }
   render();
 }
 home = function () {

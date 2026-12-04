@@ -492,7 +492,7 @@ function accountPanel() {
         "</p>" +
         action("Synchroniseer", "sync()") +
         action("Uitloggen", "logout()")
-      : action("Inloggen met Google", "googleLogin()") +
+      : "Je kunt op dit apparaat zonder account trainen en je herstel bijhouden. Voor cloudopslag en meldingen gebruik je je persoonlijke e-mailadres." +
         '<details><summary>Inloggen met e-mailadres</summary><form onsubmit="emailLogin(event)">' +
         field(
           "E-mail",
@@ -590,8 +590,8 @@ async function boot() {
       statusMessage(e.message);
     }
   }
-  if (location.hash === "#Agenda") page = "Agenda";
-  render();
+  if (location.hash === "#Agenda") { page = "Agenda"; render(); }
+  else if (session && $("cloudPanel")) $("cloudPanel").innerHTML=accountPanel();
   if (session) sync();
 }
 render();
