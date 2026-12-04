@@ -1,5 +1,5 @@
 const root = self.registration.scope;
-const cacheName = "gym-coach-shell-v8";
+const cacheName = "gym-coach-shell-v9";
 const assets = [
   "./",
   "index.html",

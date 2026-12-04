@@ -1157,6 +1157,8 @@ function addDates(ev) {
       date: shift(f.date, i * 7),
       duration: Number(f.duration),
     });
+  calendarMonday=monday(f.date);
+  calendarScroll=Math.max(0,(Number(f.time.slice(0,2))-1)*48);
   save();
   render();
 }
@@ -1351,7 +1353,7 @@ function suggestSlot(ev) {
 }
 agenda = function () {
   return (
-    '<h1>Agenda</h1><article><details open><summary>Sessie plannen</summary><form onsubmit="addDates(event)">' +
+    weekCalendar() + '<dialog id="sessionPlanner"><button class="cal-close" onclick="sessionPlanner.close()" aria-label="Sluiten">×</button><article><details open><summary>Sessie plannen</summary><form onsubmit="addDates(event)">' +
     field(
       "Activiteit",
       '<select name="name">' +
@@ -1385,12 +1387,12 @@ agenda = function () {
       .join("") +
     field("Beschikbare starttijd", '<input required type="time" name="time">') +
     field("Minuten", num("minutes", 60, 1, 1440)) +
-    '<button>Zoek moment</button></form><p id="proposal"></p></details></article>' +
+    '<button>Zoek moment</button></form><p id="proposal"></p></details></article></dialog><details class="allSessions"><summary>Alle sessies</summary>' +
     db.events
       .slice()
       .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
       .map(eventCard)
-      .join("")
+      .join("") + "</details>"
   );
 };
 let reportPlan = "",
@@ -1869,4 +1871,51 @@ function homeCoaching() {
       .join("") +
     "</article>"
   );
+}
+let calendarMonday=monday(today()), calendarScroll=null;
+const calendarColors={"Eigen fitness":"#c3e87b","Personal training":"#eec278",Waterpolo:"#8dd4e8",Wedstrijd:"#dfade9"};
+function moveCalendar(date){calendarMonday=monday(date);render()}
+function openPlanner(date,time){
+ const dialog=$("sessionPlanner"), form=dialog.querySelector("form");
+ form.elements.date.value=date<today()?today():date;
+ form.elements.time.value=time||"";
+ dialog.showModal();
+}
+function eventDialog(index){
+ const dialog=$("calendarDetail");
+ dialog.querySelector(".details-content").innerHTML=eventCard(db.events[index]);
+ dialog.showModal();
+}
+function calendarColumn(date){
+ const pieces=[];
+ db.events.forEach((e,index)=>{
+   if(e.skipped || (e.date!==date && e.date!==shift(date,-1)))return;
+   const [h,m]=e.time.split(":").map(Number);
+   const from=h*60+m+(e.date===date?0:-1440);
+   const start=Math.max(0,from),end=Math.min(1440,from+Number(e.duration));
+   if(end>start)pieces.push({start,end,index,e});
+ });
+ pieces.sort((a,b)=>a.start-b.start||b.end-a.end);
+ let cluster=[],lanes=[],end=0;
+ function finishCluster(){for(const p of cluster)p.count=lanes.length;cluster=[];lanes=[]}
+ for(const p of pieces){
+   if(p.start>=end){finishCluster();end=0}
+   let lane=lanes.findIndex(t=>t<=p.start);if(lane<0)lane=lanes.length;
+   lanes[lane]=p.end;p.lane=lane;cluster.push(p);end=Math.max(end,p.end);
+ }
+ finishCluster();
+ const blocks=pieces.map(p=>{
+   const label=p.e.name+" · "+p.e.time+" · "+p.e.duration+" min";
+   return '<button class="calendar-event" style="--top:'+p.start/14.4+'%;--height:'+(p.end-p.start)/14.4+'%;--left:'+100*p.lane/p.count+'%;--width:'+100/p.count+'%;--event:'+(calendarColors[p.e.name]||"#bacbe3")+'" onclick="eventDialog('+p.index+')" aria-label="'+esc(label)+'"><b>'+esc(p.e.name)+'</b><small>'+esc(p.e.time)+'</small></button>';
+ }).join("");
+ const now=new Date();
+ const line=date===today()?'<i class="current-hour" style="top:'+(now.getHours()*60+now.getMinutes())/14.4+'%"></i>':'';
+ return '<div class="calendar-column">'+blocks+line+'</div>';
+}
+function weekCalendar(){
+ const days=Array.from({length:7},(_,i)=>shift(calendarMonday,i));
+ const fmt=(day,opts)=>new Date(day+"T12:00").toLocaleDateString("nl-NL",opts);
+ const range=fmt(days[0],{day:"numeric",month:"short"})+" – "+fmt(days[6],{day:"numeric",month:"short",year:"numeric"});
+ requestAnimationFrame(()=>{const grid=$("weekHours");if(grid)grid.scrollTop=calendarScroll??(7*48)});
+ return '<h1>Agenda</h1><div class="calendar-bar"><strong>'+range+'</strong><div>'+action("‹","moveCalendar(shift(calendarMonday,-7))")+action("Vandaag","moveCalendar(today())")+action("›","moveCalendar(shift(calendarMonday,7))")+'</div></div><div class="calendar-days"><span></span>'+days.map((d,i)=>'<div '+(d===today()?'aria-current="date"':'')+'>'+['ma','di','wo','do','vr','za','zo'][i]+'<strong>'+Number(d.slice(-2))+'</strong></div>').join("")+'</div><div id="weekHours" class="calendar-scroll" onscroll="calendarScroll=this.scrollTop"><div class="calendar-grid"><div class="hour-axis">'+Array.from({length:24},(_,h)=>'<small>'+String(h).padStart(2,'0')+':00</small>').join('')+'</div>'+days.map(calendarColumn).join("")+'</div></div><div class="calendar-add">'+action("+ Sessie","openPlanner(calendarMonday>today()?calendarMonday:today())",true)+'</div><dialog id="calendarDetail"><button class="cal-close" onclick="calendarDetail.close()" aria-label="Sluiten">×</button><div class="details-content"></div></dialog>';
 }
