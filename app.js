@@ -1,6 +1,232 @@
-const $=id=>document.getElementById(id);let db=JSON.parse(localStorage.getItem('gymcoach')||'null')||{ex:[],plans:[],logs:[],events:[],recovery:[],active:null};const save=()=>localStorage.setItem('gymcoach',JSON.stringify(db)),today=()=>new Date().toLocaleDateString('sv-SE'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),uid=()=>crypto.randomUUID();const muscles=['Borst','Triceps','Voorste schouders','Biceps','Buik','Brede rug','Trapezius','Quadriceps','Hamstrings','Billen','Kuiten','Onderarmen','Achterste schouders','Onderrug','Middelste schouders'];if(!db.ex.length){db.ex=[['Chest Press',[0],[1,2]],['Bench Press',[0],[1,2]],['Lat Pulldown',[5],[3]],['Cable Row',[5,6],[3]],['Biceps Curl',[3],[11]],['Triceps Extension',[1],[]],['Lateral Raise',[14],[6]],['Leg Press',[7,9],[8]],['Leg Curl',[8],[]],['Leg Extension',[7],[]],['Hex Bar Deadlift',[7,9],[8,13]],['Farmer’s Walk',[11,6],[4]],['SkiErg',[5,1],[4]],['Shoulder Press',[2,14],[1]],['Calf Raise',[10],[]],['Romanian Deadlift',[8,9],[13]],['Sled Push',[7,9],[10]],['Atlas Stone',[7,9],[5]],['Yoke Walk',[7,9],[4]],['Rowing',[5,7],[3]]].map((x,i)=>({id:'e'+i,name:x[0],p:x[1],s:x[2]}));save()}let page='Home',draft=null;const ex=id=>db.ex.find(x=>x.id===id)||{name:'Onbekend',p:[],s:[]};function go(p){page=p;draft=null;render()}function render(){$('nav').innerHTML=['Home','Training','Agenda','Progressie','Bibliotheek'].map(p=>'<button class="'+(p===page?'active':'')+'" onclick="go(\''+p+'\')">'+p+'</button>').join('');$('app').innerHTML=({Home:home,Training:training,Agenda:agenda,Progressie:progress,Bibliotheek:library}[page])()}function home(){let r=db.recovery.find(x=>x.date===today());return '<h1>Vandaag</h1><article><small>'+today()+'</small><h2>Jouw training</h2>'+db.events.filter(e=>e.date===today()&&!e.skipped).map(e=>'<p>'+esc(e.time)+' · '+esc(e.name)+'</p>').join('')+'<button class="primary" onclick="go(\'Training\')">Training '+(db.active?'hervatten':'starten')+'</button></article><article><h2>Dagelijkse herstelcheck</h2><p class="muted">Hoe voel je je vandaag?</p><form onsubmit="recover(event)"><label>Slaapduur <b id="hours">'+(r?.sleep??8)+' uur</b><input type="range" name="sleep" min="0" max="12" step=".5" value="'+(r?.sleep??8)+'" oninput="$(\'hours\').textContent=this.value+\' uur\'"></label>'+[['Hoe uitgerust ben je?','Niet uitgerust','Volledig uitgerust'],['Energie','Weinig','Veel'],['Spierpijn','Geen','Veel'],['Stress','Geen','Veel']].map((a,i)=>'<h3>'+a[0]+'</h3><div class="scores">'+[1,2,3,4,5].map(n=>'<label><input required type="radio" name="s'+i+'" value="'+n+'" '+((r?.scores?.[i]??0)===n?'checked':'')+'><span>'+n+'</span></label>').join('')+'</div><div class="row"><small>'+a[1]+'</small><small style="text-align:right">'+a[2]+'</small></div>').join('')+'<details><summary>Klachten of notities toevoegen (optioneel)</summary><textarea name="note">'+esc(r?.note)+'</textarea></details><p><button class="primary">Herstelcheck opslaan</button></p></form></article>'}function recover(e){e.preventDefault();let f=new FormData(e.target);db.recovery=db.recovery.filter(x=>x.date!==today());db.recovery.push({date:today(),sleep:+f.get('sleep'),scores:[0,1,2,3].map(i=>+f.get('s'+i)),note:f.get('note')});save();alert('Herstelcheck opgeslagen');render()}
-const muscleShapes=[[[0,"M49 48 Q32 42 23 54 L29 75 Q40 80 49 69Z"],[2,"M22 48 Q9 48 10 66 L22 72 28 54Z"],[3,"M12 72 L22 76 18 105 8 102Z"],[11,"M8 106 L18 109 11 141 3 139Z"],[4,"M36 78 L49 76 49 121 35 116Z"],[7,"M29 135 L49 140 46 192 30 190 24 158Z"],[10,"M30 198 L45 198 42 236 30 239Z"],[14,"M10 58 L7 73 13 77 19 67Z"]],[[6,"M49 40 L26 48 34 70 49 86Z"],[5,"M24 64 L34 72 49 90 49 115 30 100Z"],[12,"M22 48 Q9 48 10 66 L22 72 28 54Z"],[1,"M12 72 L22 76 18 105 8 102Z"],[11,"M8 106 L18 109 11 141 3 139Z"],[13,"M36 105 L49 119 49 134 34 127Z"],[9,"M27 130 Q38 124 49 137 L47 155 Q33 162 25 147Z"],[8,"M27 157 L47 159 45 192 30 190Z"],[10,"M30 198 Q39 191 45 198 L42 236 30 239Z"],[14,"M10 58 L7 73 13 77 19 67Z"]]];function bodyMap(e,edit=false){return '<div style="display:flex;gap:12px;justify-content:center">'+muscleShapes.map((side,b)=>'<div style="width:46%;max-width:180px;text-align:center"><svg viewBox="0 0 100 254" role="img" aria-label="'+(b?'Achterkant':'Voorkant')+'"><g fill="#c4c9c7"><ellipse cx="50" cy="20" rx="13" ry="17"/><path d="M43 35 L57 35 61 43 78 47 89 65 93 105 99 141 89 149 79 110 75 82 73 113 77 145 70 193 70 237 76 249 57 249 50 193 43 249 24 249 30 237 30 193 23 145 27 113 25 82 21 110 11 149 1 141 7 105 11 65 22 47 39 43Z"/></g>'+[false,true].map(mirror=>'<g '+(mirror?'transform="translate(100 0) scale(-1 1)"':'')+'>'+side.map(([i,d])=>'<path class="muscle" data-muscle="'+i+'" d="'+d+'" fill="'+(e.p.includes(i)?'#19752d':e.s.includes(i)?'#91ce8a':'#aeb5b2')+'" '+(edit?'onclick="cycleMuscle('+i+')" tabindex="0" role="button" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();cycleMuscle('+i+')}"':'')+'><title>'+muscles[i]+'</title></path>').join('')+'</g>').join('')+'</svg><small>'+(b?'Achterkant':'Voorkant')+'</small></div>').join('')+'</div><p><span class="pill">Primair</span><span class="pill secondary">Secundair</span></p>'}function cycleMuscle(i){let s=document.querySelector('[name=m'+i+']');if(!s)return;s.value=s.value===''?'p':s.value==='p'?'s':'';refreshMuscles()}function refreshMuscles(){let e={p:[],s:[]};muscles.forEach((_,i)=>{let v=document.querySelector('[name=m'+i+']')?.value;if(v)e[v].push(i)});$('editmap').innerHTML=bodyMap(e,true)}
-function map(e){return bodyMap(e)+'<div>'+muscles.map((m,i)=>'<span class="pill '+(e.s.includes(i)?'secondary':'')+'" style="'+(!e.p.includes(i)&&!e.s.includes(i)?'background:#c4c9c7;color:#333':'')+'">'+m+'</span>').join('')+'</div>'}
-function library(){if(draft)return '<h1>Oefening maken</h1><form onsubmit="addEx(event)"><label>Naam<input required name="name"></label><p>Tik op een spier: primair → secundair → niet actief.</p><div id="editmap">'+bodyMap({p:[],s:[]},true)+'</div>'+muscles.map((m,i)=>'<label>'+m+'<select onchange="refreshMuscles()" name="m'+i+'"><option value="">Niet actief</option><option value="p">Primair</option><option value="s">Secundair</option></select></label>').join('')+'<button class="primary">Opslaan</button></form>';return '<h1>Bibliotheek</h1><button class="primary" onclick="draft={};render()">+ Oefening</button><input placeholder="Zoeken" oninput="document.querySelectorAll(\'.exercise\').forEach(e=>e.hidden=!e.textContent.toLowerCase().includes(this.value.toLowerCase()))">'+db.ex.map(e=>'<article class="exercise"><details><summary>'+esc(e.name)+'</summary>'+map(e)+'</details></article>').join('')}function addEx(e){e.preventDefault();let f=new FormData(e.target);db.ex.push({id:uid(),name:f.get('name'),p:muscles.map((_,i)=>i).filter(i=>f.get('m'+i)==='p'),s:muscles.map((_,i)=>i).filter(i=>f.get('m'+i)==='s')});save();draft=null;render()}
-function training(){if(db.active)return workout();if(draft)return '<h1>Schema maken</h1><label>Naam<input value="'+esc(draft.name)+'" oninput="draft.name=this.value"></label><div class="row"><label>Weken<input type="number" min="1" value="'+draft.weeks+'" onchange="draft.weeks=+this.value"></label><label>Per week<input type="number" min="1" value="'+draft.freq+'" onchange="draft.freq=+this.value"></label></div>'+draft.items.map((it,i)=>'<article><b>'+esc(ex(it.id).name)+'</b><div class="row">'+[['sets','Sets'],['reps','Reps'],['kg','Kg'],['rest','Rust sec']].map(([k,n])=>'<label>'+n+'<input type="number" min="0" value="'+it[k]+'" onchange="draft.items['+i+'].'+k+'=+this.value"></label>').join('')+'</div><label>Supersetgroep<input value="'+esc(it.group)+'" onchange="draft.items['+i+'].group=this.value"></label><button onclick="draft.items.splice('+i+',1);render()">Verwijder</button></article>').join('')+'<select id="pick">'+db.ex.map(e=>'<option value="'+e.id+'">'+esc(e.name)+'</option>').join('')+'</select><button onclick="draft.items.push({id:$(\'pick\').value,sets:3,reps:8,kg:0,rest:120,group:\'\'});render()">+ Oefening</button><button class="primary" onclick="savePlan()">Opslaan</button>';return '<h1>Training</h1><button class="primary" onclick="draft={id:uid(),name:\'\',weeks:6,freq:1,items:[]};render()">+ Schema maken</button>'+db.plans.map(p=>'<article><h2>'+esc(p.name)+'</h2><p>'+p.weeks+' weken · '+p.freq+'× per week</p><button class="primary" onclick="start(\''+p.id+'\')">Start</button> <button onclick="draft=structuredClone(db.plans.find(p=>p.id===\''+p.id+'\'));render()">Bewerken</button></article>').join('')}function savePlan(){if(!draft.name.trim()||!draft.items.length||draft.items.some(i=>i.sets<1||i.sets>100||i.reps<1))return alert('Controleer schema');db.plans=db.plans.filter(p=>p.id!==draft.id);db.plans.push(draft);save();draft=null;render()}function start(id){let p=db.plans.find(p=>p.id===id);db.active={id:uid(),name:p.name,plan:id,date:today(),started:Date.now(),items:p.items.map(it=>({...it,rows:Array.from({length:it.sets},(_,j)=>({kg:db.logs.flatMap(l=>l.items).filter(x=>x.id===it.id).at(-1)?.rows[j]?.kg??it.kg,reps:it.reps,rpe:''}))}))};save();render()}let timer=0,focus=-1;function workout(){return '<h1>'+esc(db.active.name)+'</h1><button onclick="focus=-1;render()">Overzicht</button> <button onclick="focus=0;render()">Focus</button><article>Rusttimer <b id="clock">00:00</b></article>'+db.active.items.map((it,i)=>focus!==-1&&focus!==i?'':'<article><h2>'+esc(ex(it.id).name)+'</h2><details open><summary>Spiergroepen</summary>'+map(ex(it.id))+'</details>'+it.rows.map((r,j)=>'<div class="set"><small>Set '+(j+1)+'</small><div class="row"><button onclick="change('+i+','+j+',\'kg\','+Math.max(0,r.kg-2.5)+')">−</button><input aria-label="kg" type="number" min="0" step=".5" value="'+r.kg+'" onchange="change('+i+','+j+',\'kg\',+this.value)"><button onclick="change('+i+','+j+',\'kg\','+(r.kg+2.5)+')">+</button><input aria-label="reps" type="number" min="0" value="'+r.reps+'" onchange="change('+i+','+j+',\'reps\',+this.value)"><select aria-label="RPE" onchange="change('+i+','+j+',\'rpe\',this.value)"><option value="">RPE</option>'+Array.from({length:19},(_,k)=>1+k/2).map(n=>'<option '+(String(r.rpe)===String(n)?'selected':'')+'>'+n+'</option>').join('')+'</select></div></div>').join('')+'</article>').join('')+'<button onclick="focus=Math.max(0,focus-1);render()">Vorige</button> <button onclick="focus=Math.min(db.active.items.length-1,focus+1);render()">Volgende</button> <button class="primary" onclick="finish()">Afronden</button>'}function change(i,j,k,v){let it=db.active.items[i];it.rows[j][k]=v;if(k==='rpe'&&v!==''&&(!it.group||db.active.items.filter(x=>x.group===it.group).every(x=>!x.rows[j]||x.rows[j].rpe!=='')))timer=Date.now()+it.rest*1000;save();render()}setInterval(()=>{let s=Math.max(0,Math.ceil((timer-Date.now())/1000));if($('clock'))$('clock').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(timer&&s===0){timer=0;navigator.vibrate?.(300)}},500);function finish(){if(!confirm('Training afronden? Alleen sets met RPE tellen mee.'))return;let a=db.active;a.duration=Math.round((Date.now()-a.started)/60000);a.items.forEach(i=>i.rows=i.rows.filter(r=>r.rpe!==''));db.logs.push(a);db.active=null;focus=-1;save();render()}
-function agenda(){return '<h1>Agenda</h1><article><form onsubmit="addEvent(event)"><label>Activiteit<select name="name">'+['Eigen fitness','Personal training','Waterpolo','Wedstrijd'].map(x=>'<option>'+x+'</option>').join('')+'</select></label><label>Datum<input required type="date" name="date" value="'+today()+'"></label><label>Tijd<input required type="time" name="time"></label><label>Duur (min)<input type="number" min="1" name="duration" value="60"></label><label>Weken herhalen<input type="number" min="1" max="52" name="weeks" value="1"></label><button class="primary">Inplannen</button></form></article>'+db.events.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(e=>'<article><b>'+esc(e.name)+'</b><p>'+esc(e.date)+' · '+esc(e.time)+' · '+e.duration+' min '+(e.skipped?'· Overgeslagen':'')+'</p><label>Intensiteit (1–10)<input type="number" min="1" max="10" value="'+(e.rpe??'')+'" onchange="db.events.find(e=>e.id===\''+e.id+'\').rpe=this.value;save()"></label><button onclick="db.events.find(e=>e.id===\''+e.id+'\').skipped=true;save();render()">Overslaan</button></article>').join('')}function addEvent(e){e.preventDefault();let f=Object.fromEntries(new FormData(e.target));for(let i=0;i<Math.min(52,+f.weeks);i++){let d=new Date(f.date+'T12:00');d.setDate(d.getDate()+i*7);db.events.push({...f,id:uid(),date:d.toLocaleDateString('sv-SE')})}save();render()}function progress(){return '<h1>Progressie</h1><button onclick="print()">PDF / afdrukken</button><article><h2>Trainingen</h2><p>'+db.logs.length+' fitnesssessies</p></article>'+db.logs.slice().reverse().map(l=>'<article><h2>'+esc(l.name)+'</h2><small>'+l.date+'</small>'+l.items.map(it=>'<h3>'+esc(ex(it.id).name)+'</h3>'+it.rows.map(r=>'<p>'+r.kg+' kg × '+r.reps+' · RPE '+r.rpe+'</p>').join('')+'<small>'+(it.rows.length===it.sets&&it.rows.every(r=>r.reps>=it.reps&&+r.rpe<=7)?'Overweeg +2,5 kg als herstel goed is en de stap passend is.':'Gewicht behouden of verlagen indien nodig.')+'</small>').join('')+'</article>').join('')}render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const $ = (id) => document.getElementById(id);
+let db = JSON.parse(localStorage.getItem("gymcoach") || "null") || {
+  ex: [],
+  plans: [],
+  logs: [],
+  events: [],
+  recovery: [],
+  active: null,
+};
+const save = () => {
+    localStorage.setItem("gymcoach", JSON.stringify(db));
+    window.dispatchEvent(new Event("coachsave"));
+  },
+  today = () => new Date().toLocaleDateString("sv-SE"),
+  esc = (s) =>
+    String(s ?? "").replace(
+      /[&<>"']/g,
+      (c) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[c],
+    ),
+  uid = () => crypto.randomUUID();
+const muscles = [
+  "Borst",
+  "Triceps",
+  "Voorste schouders",
+  "Biceps",
+  "Buik",
+  "Brede rug",
+  "Trapezius",
+  "Quadriceps",
+  "Hamstrings",
+  "Billen",
+  "Kuiten",
+  "Onderarmen",
+  "Achterste schouders",
+  "Onderrug",
+  "Middelste schouders",
+];
+if (!db.ex.length) {
+  db.ex = [
+    ["Chest Press", [0], [1, 2]],
+    ["Bench Press", [0], [1, 2]],
+    ["Lat Pulldown", [5], [3]],
+    ["Cable Row", [5, 6], [3]],
+    ["Biceps Curl", [3], [11]],
+    ["Triceps Extension", [1], []],
+    ["Lateral Raise", [14], [6]],
+    ["Leg Press", [7, 9], [8]],
+    ["Leg Curl", [8], []],
+    ["Leg Extension", [7], []],
+    ["Hex Bar Deadlift", [7, 9], [8, 13]],
+    ["Farmer’s Walk", [11, 6], [4]],
+    ["SkiErg", [5, 1], [4]],
+    ["Shoulder Press", [2, 14], [1]],
+    ["Calf Raise", [10], []],
+    ["Romanian Deadlift", [8, 9], [13]],
+    ["Sled Push", [7, 9], [10]],
+    ["Atlas Stone", [7, 9], [5]],
+    ["Yoke Walk", [7, 9], [4]],
+    ["Rowing", [5, 7], [3]],
+  ].map((x, i) => ({ id: "e" + i, name: x[0], p: x[1], s: x[2] }));
+  save();
+}
+let page = "Home",
+  draft = null;
+const ex = (id) =>
+  db.ex.find((x) => x.id === id) || { name: "Onbekend", p: [], s: [] };
+function go(p) {
+  page = p;
+  draft = null;
+  render();
+}
+function render() {
+  $("nav").innerHTML = [
+    "Home",
+    "Training",
+    "Agenda",
+    "Progressie",
+    "Bibliotheek",
+  ]
+    .map(
+      (p) =>
+        '<button class="' +
+        (p === page ? "active" : "") +
+        '" onclick="go(\'' +
+        p +
+        "')\">" +
+        p +
+        "</button>",
+    )
+    .join("");
+  $("app").innerHTML = {
+    Home: home,
+    Training: training,
+    Agenda: agenda,
+    Progressie: progress,
+    Bibliotheek: library,
+  }[page]();
+}
+const muscleShapes = [
+  [
+    [0, "M48 49 Q36 45 28 51 Q24 55 23 62 L29 72 Q39 78 48 68Z"],
+    [2, "M22 48 Q9 48 10 66 L22 72 28 54Z"],
+    [3, "M15 72 Q24 72 22 81 Q21 96 13 103 Q8 101 10 92Z"],
+    [11, "M8 106 L18 109 11 141 3 139Z"],
+    [4, "M39 79 Q43 76 49 77 L49 89 39 90Z"],
+    [4, "M39 92 L49 91 49 101 38 102Z"],
+    [4, "M38 104 L49 103 49 119 Q42 120 37 114Z"],
+    [4, "M29 78 L36 82 35 96 32 111 Q29 103 29 95Z"],
+    [
+      7,
+      "M29 134 Q33 131 39 140 Q42 152 39 169 Q38 182 34 188 Q28 181 27 168 Q23 150 29 134Z",
+    ],
+    [
+      7,
+      "M41 140 Q47 142 48 148 L46 181 Q45 192 40 193 Q36 192 37 186 Q43 165 41 140Z",
+    ],
+    [10, "M30 198 L45 198 42 236 30 239Z"],
+    [14, "M10 58 L7 73 13 77 19 67Z"],
+  ],
+  [
+    [6, "M49 40 L26 48 34 70 49 86Z"],
+    [5, "M24 64 L34 72 49 90 49 115 30 100Z"],
+    [12, "M22 48 Q9 48 10 66 L22 72 28 54Z"],
+    [1, "M15 72 Q24 72 22 81 Q21 96 13 103 Q8 101 10 92Z"],
+    [11, "M8 106 L18 109 11 141 3 139Z"],
+    [13, "M36 105 L49 119 49 134 34 127Z"],
+    [9, "M27 130 Q38 124 49 137 L47 155 Q33 162 25 147Z"],
+    [8, "M27 155 Q34 160 37 159 L35 177 31 189 Q27 183 27 174Z"],
+    [8, "M39 160 L47 156 Q47 175 43 190 L37 193 Q34 182 39 160Z"],
+    [10, "M32 197 Q37 195 37 207 L35 226 32 235 Q29 218 30 207Z"],
+    [10, "M39 197 Q44 192 45 201 Q45 216 39 227 L37 235 Q36 215 39 197Z"],
+    [14, "M10 58 L7 73 13 77 19 67Z"],
+  ],
+];
+function bodyMap(e, edit = false) {
+  return (
+    '<div style="display:flex;gap:12px;justify-content:center">' +
+    muscleShapes
+      .map(
+        (side, b) =>
+          '<div style="width:46%;max-width:180px;text-align:center"><svg width="100" height="254" viewBox="0 0 100 254" role="' +
+          (edit ? "group" : "img") +
+          '" aria-label="' +
+          (b ? "Achterkant" : "Voorkant") +
+          '"><g fill="#c4c9c7"><ellipse cx="50" cy="20" rx="13" ry="17"/><path d="M43 35 L57 35 61 43 78 47 89 65 93 105 99 141 89 149 79 110 75 82 73 113 77 145 70 193 70 237 76 249 57 249 50 193 43 249 24 249 30 237 30 193 23 145 27 113 25 82 21 110 11 149 1 141 7 105 11 65 22 47 39 43Z"/></g>' +
+          [false, true]
+            .map(
+              (mirror) =>
+                "<g " +
+                (mirror ? 'transform="translate(100 0) scale(-1 1)"' : "") +
+                ">" +
+                side
+                  .map(
+                    ([i, d]) =>
+                      '<path class="muscle" data-muscle="' +
+                      i +
+                      '" d="' +
+                      d +
+                      '" fill="' +
+                      (e.p.includes(i)
+                        ? "#19752d"
+                        : e.s.includes(i)
+                          ? "#91ce8a"
+                          : "#c4c9c7") +
+                      '" ' +
+                      (edit
+                        ? 'onclick="cycleMuscle(' +
+                          i +
+                          ')" tabindex="0" role="button" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();cycleMuscle(' +
+                          i +
+                          ')}"'
+                        : "") +
+                      "><title>" +
+                      muscles[i] +
+                      "</title></path>",
+                  )
+                  .join("") +
+                "</g>",
+            )
+            .join("") +
+          "</svg><small>" +
+          (b ? "Achterkant" : "Voorkant") +
+          "</small></div>",
+      )
+      .join("") +
+    '</div><p><span class="pill">Primair</span><span class="pill secondary">Secundair</span></p>'
+  );
+}
+function cycleMuscle(i) {
+  let s = document.querySelector("[name=m" + i + "]");
+  if (!s) return;
+  s.value = s.value === "" ? "p" : s.value === "p" ? "s" : "";
+  refreshMuscles();
+}
+function refreshMuscles() {
+  let e = { p: [], s: [] };
+  muscles.forEach((_, i) => {
+    let v = document.querySelector("[name=m" + i + "]")?.value;
+    if (v) e[v].push(i);
+  });
+  $("editmap").innerHTML = bodyMap(e, true);
+}
+
+let home, training, library, agenda, progress;
+let timer = 0,
+  focus = -1;
+function savePlan() {
+  const index = db.plans.findIndex((p) => p.id === draft.id);
+  if (index < 0) db.plans.push(draft);
+  else db.plans[index] = draft;
+  save();
+  draft = null;
+  render();
+}
+setInterval(() => {
+  const seconds = Math.max(0, Math.ceil((timer - Date.now()) / 1000));
+  if ($("clock"))
+    $("clock").textContent =
+      Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+  if (timer && seconds === 0) {
+    timer = 0;
+    if (db.active) delete db.active.timer;
+    navigator.vibrate?.(300);
+  }
+}, 500);
