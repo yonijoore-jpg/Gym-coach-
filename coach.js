@@ -911,7 +911,8 @@ function monday(day) {
   return shift(day, -((new Date(day + "T12:00").getDay() + 6) % 7));
 }
 function chooseDay(value) {
-  if (value && value <= today()) {
+  if (value && value !== recoveryDay && value <= today()) {
+    if ($("recoveryStatus")?.dataset.state === "pending" && !confirm("Je hebt wijzigingen in je herstelcheck. Zonder opslaan van dag wisselen?")) return;
     recoveryDay = value;
     render();
   }
@@ -968,14 +969,6 @@ function recoveryPanel() {
   regionIndex = null;
   return (
     "<article><h2>Herstelcheck</h2>" +
-    field(
-      "Datum",
-      '<input type="date" max="' +
-        today() +
-        '" value="' +
-        recoveryDay +
-        '" onchange="chooseDay(this.value)">',
-    ) +
     '<form novalidate onsubmit="saveRecovery(event)" oninput="recoveryChanged()">' +
     '<div id="recoveryStatus" class="save-state" data-state="'+(r?'saved':'empty')+'">'+recoveryStatus(r)+'</div>' +
     field(
@@ -1113,23 +1106,18 @@ function saveRecovery(ev) {
   confirmRecoverySave();
 }
 home = function () {
-  const day = today(),
-    start = monday(day);
+  const day = recoveryDay, start = monday(day), now=today();
+  const format=(d,options)=>new Date(d+"T12:00").toLocaleDateString("nl-NL",options);
+  const title=day===now?"Vandaag":format(day,{weekday:"long"});
   return (
-    '<h1>Vandaag</h1><div class="strip">' +
-    Array.from({ length: 7 }, (_, i) => {
-      let d = shift(start, i);
-      return (
-        '<span class="' +
-        (d === day ? "now" : "") +
-        '">' +
-        ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"][i] +
-        "<strong>" +
-        Number(d.slice(-2)) +
-        "</strong>" +
-        (db.events.some((e) => e.date === d && !e.skipped) ? "●" : "&nbsp;") +
-        "</span>"
-      );
+    '<div class="day-heading"><div><h1>'+title+'</h1><small>'+format(day,{day:"numeric",month:"long",year:"numeric"})+'</small></div><div class="week-controls">'+
+    '<button aria-label="Vorige week" onclick="chooseDay(shift(recoveryDay,-7))">‹</button>'+
+    '<button aria-label="Volgende week" '+(start===monday(now)?'disabled':'')+' onclick="chooseDay(shift(recoveryDay,7)>today()?today():shift(recoveryDay,7))">›</button></div></div>'+
+    '<div class="day-strip" role="group" aria-label="Kies een dag">'+
+    Array.from({length:7},(_,i)=>{
+      const d=shift(start,i), planned=db.events.some(e=>e.date===d&&!e.skipped);
+      return '<button aria-label="'+format(d,{weekday:"long",day:"numeric",month:"long"})+(planned?', training gepland':'')+'" aria-pressed="'+(d===day)+'" '+(d===now?'aria-current="date" ':'')+(d>now?'disabled ':'')+'onclick="chooseDay(&quot;'+d+'&quot;)">'+
+        ['Ma','Di','Wo','Do','Vr','Za','Zo'][i]+'<strong>'+Number(d.slice(-2))+'</strong><i class="'+(planned?'planned':'')+'"></i></button>';
     }).join("") +
     "</div><article><h2>Jouw training</h2>" +
     db.events
