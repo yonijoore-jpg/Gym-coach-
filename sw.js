@@ -1,5 +1,5 @@
 const root = self.registration.scope;
-const cacheName = "gym-coach-shell-v7";
+const cacheName = "gym-coach-shell-v8";
 const assets = [
   "./",
   "index.html",
@@ -21,7 +21,7 @@ self.addEventListener("install", (event) =>
             (path) => new Request(new URL(path, root), { cache: "reload" }),
           ),
         ),
-      ),
+      ).then(() => self.skipWaiting()),
   ),
 );
 self.addEventListener("activate", (event) =>
