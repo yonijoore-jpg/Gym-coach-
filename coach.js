@@ -977,7 +977,7 @@ function recoveryPanel() {
         '" onchange="chooseDay(this.value)">',
     ) +
     '<form novalidate onsubmit="saveRecovery(event)" oninput="recoveryChanged()">' +
-    '<p role="status" id="recoveryStatus">'+esc(recoveryStatus(r))+'</p>' +
+    '<div id="recoveryStatus" class="save-state" data-state="'+(r?'saved':'empty')+'">'+recoveryStatus(r)+'</div>' +
     field(
       'Slaap · <b id="hours">' + (r?.sleep ?? 8) + " uur</b>",
       '<input name="sleep" type="range" min="0" max="12" step=".5" value="' +
@@ -1054,19 +1054,36 @@ function recoveryPanel() {
       "Algemene notitie",
       '<textarea name="note">' + esc(r?.note) + "</textarea>",
     ) +
-    '</details><button class="primary">Herstel opslaan</button><p id="recoveryResult" role="status">'+esc(recoveryStatus(r))+'</p></form></article>'
+    '</details><button class="primary">Herstel opslaan</button><div id="recoveryResult" role="status" class="save-state" data-state="'+(r?'saved':'empty')+'">'+recoveryStatus(r)+'</div></form></article>'
   );
 }
 function recoveryStatus(record) {
   if (!record) return "Nog geen herstelcheck opgeslagen voor deze dag.";
   const time = record.savedAt ? new Date(record.savedAt).toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"}) : "";
-  return "Opgeslagen op dit apparaat voor " + record.date + (time ? " om " + time : "") + ".";
+  const day = new Date(record.date+"T12:00").toLocaleDateString("nl-NL",{day:"numeric",month:"long"});
+  return "<strong>✓ Herstel opgeslagen</strong><small>"+esc(day+(time?" om "+time:""))+" · Op dit apparaat</small>";
 }
-function recoveryMessage(message) {
-  $("recoveryResult").textContent=message;
-  $("recoveryStatus").textContent=message;
+function recoveryMessage(message, state="pending") {
+  for (const id of ["recoveryResult","recoveryStatus"]) {
+    $(id).dataset.state=state;
+    $(id).textContent=message;
+  }
 }
-function recoveryChanged() { recoveryMessage("Je hebt wijzigingen. Tik op Herstel opslaan."); }
+function recoveryChanged() { if ($("savedToast")) $("savedToast").hidden=true; recoveryMessage("Nog niet opgeslagen · Tik op Herstel opslaan."); }
+let savedToastTimer;
+function confirmRecoverySave() {
+  let toast=$("savedToast");
+  if (!toast) {
+    toast=document.createElement("div");
+    toast.id="savedToast";
+    toast.setAttribute("role","status");
+    document.body.append(toast);
+  }
+  toast.textContent="✓ Herstel opgeslagen op dit apparaat";
+  toast.hidden=false;
+  clearTimeout(savedToastTimer);
+  savedToastTimer=setTimeout(()=>toast.hidden=true,4500);
+}
 function saveRecovery(ev) {
   ev.preventDefault();
   const f = new FormData(ev.target);
@@ -1093,6 +1110,7 @@ function saveRecovery(ev) {
     return;
   }
   render();
+  confirmRecoverySave();
 }
 home = function () {
   const day = today(),
